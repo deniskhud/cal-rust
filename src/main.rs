@@ -25,11 +25,19 @@ struct Date {
     pub month: u32,
     pub day: u32,
     pub year: u32,
+
+    pub day_week: u32,
 }
 
 impl Date {
     const fn create_linux_epoch_date(year: u32, month: u32, day: u32) -> Self {
-        Self { year, month, day }
+        Self {
+            year,
+            month,
+            day,
+            // thursday
+            day_week: 4,
+        }
     }
 }
 
@@ -40,7 +48,7 @@ fn is_leap_year(year: u32) -> bool {
     if year % 4 == 0 { true } else { false }
 }
 
-fn get_date(year: u32, mut remaining_days: u64) -> Date {
+fn get_date(year: u32, mut remaining_days: u64, mut day_week: u32) -> Date {
     let mut month = 1;
 
     for i in 0..12 {
@@ -53,12 +61,31 @@ fn get_date(year: u32, mut remaining_days: u64) -> Date {
         match remaining_days.checked_sub(substract) {
             Some(days) => {
                 remaining_days = days;
+
+                let remain = substract % 7;
+                for i in 0..remain {
+                    if day_week == 7 {
+                        day_week = 1;
+                    } else {
+                        day_week += 1;
+                    }
+                }
             }
             None => {
+                let remain = remaining_days % 7;
+                for i in 0..remain {
+                    if day_week == 7 {
+                        day_week = 1;
+                    } else {
+                        day_week += 1;
+                    }
+                }
+
                 return Date {
                     month,
-                    day: remaining_days as u32,
+                    day: remaining_days as u32 + 1,
                     year,
+                    day_week,
                 };
             }
         }
@@ -67,31 +94,45 @@ fn get_date(year: u32, mut remaining_days: u64) -> Date {
 
     return Date {
         month,
-        day: remaining_days as u32,
+        day: remaining_days as u32 + 1,
         year,
+        day_week,
     };
 }
 
 fn get_current_date(mut days: u64) -> Date {
     let mut year = LINUX_EPOCH_DATE.year;
+    let mut day_week = LINUX_EPOCH_DATE.day_week;
 
     while days > 0 {
         if is_leap_year(year) {
             match days.checked_sub(LEAP_YEAR_DAYS as u64) {
                 None => {
-                    return get_date(year, days);
+                    return get_date(year, days, day_week);
                 }
                 Some(d) => {
                     days = d;
+                    if day_week == 7 {
+                        day_week = 2;
+                    } else if day_week == 6 {
+                        day_week = 1;
+                    } else {
+                        day_week += 2;
+                    }
                 }
             }
         } else {
             match days.checked_sub(YEAR_DAYS as u64) {
                 None => {
-                    return get_date(year, days);
+                    return get_date(year, days, day_week);
                 }
                 Some(d) => {
                     days = d;
+                    if day_week == 7 {
+                        day_week = 1;
+                    } else {
+                        day_week += 1;
+                    }
                 }
             }
         }
@@ -102,6 +143,7 @@ fn get_current_date(mut days: u64) -> Date {
         month: 1,
         day: 1,
         year,
+        day_week,
     }
 }
 
@@ -132,11 +174,18 @@ fn main() {
 
     let curr_time = time::SystemTime::now();
     let duration = curr_time.duration_since(time::UNIX_EPOCH).unwrap();
-    let days = duration.as_secs() / 60 / 60 / 24 + 1;
+    let days = duration.as_secs() / 60 / 60 / 24;
 
     let current_date = get_current_date(days.clone());
+    println!("{:?}", current_date);
+    println!("{}", day_week_to_str(current_date.day_week));
 
-    print!("{} {}", month_to_str(current_date.month), current_date.year);
+    println!(
+        "\t   {} {}",
+        month_to_str(current_date.month),
+        current_date.year
+    );
+    println!("\tMo Tu We Th Fr Sa Su");
 }
 
 fn month_to_str(month: u32) -> &'static str {
@@ -153,6 +202,19 @@ fn month_to_str(month: u32) -> &'static str {
         10 => "October",
         11 => "November",
         12 => "December",
+        _ => "",
+    }
+}
+
+fn day_week_to_str(day_week: u32) -> &'static str {
+    match day_week {
+        1 => "Monday",
+        2 => "Tuesday",
+        3 => "Wednesday",
+        4 => "Thursday",
+        5 => "Friday",
+        6 => "Saturday",
+        7 => "Sunday",
         _ => "",
     }
 }
