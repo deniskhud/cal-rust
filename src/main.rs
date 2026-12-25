@@ -176,16 +176,44 @@ fn main() {
     let duration = curr_time.duration_since(time::UNIX_EPOCH).unwrap();
     let days = duration.as_secs() / 60 / 60 / 24;
 
-    let current_date = get_current_date(days.clone());
-    println!("{:?}", current_date);
-    println!("{}", day_week_to_str(current_date.day_week));
+    let mut current_date = get_current_date(days.clone());
+
+    current_date.day = 1;
+    current_date.day_week = 2;
+
+    //println!("{:?}", current_date);
+    //println!("{}", day_week_to_str(current_date.day_week));
 
     println!(
         "\t   {} {}",
         month_to_str(current_date.month),
         current_date.year
     );
+
     println!("\tMo Tu We Th Fr Sa Su");
+
+    let mut buf = Buffer::new();
+
+    for _ in 1..=get_month_days(current_date.month) {
+        let day_week = &mut current_date.day_week;
+        let day = &mut current_date.day;
+
+        let day_str = day.to_string();
+        for num in day_str.chars().enumerate() {
+            buf.buf[get_index_by_day_week(*day_week) + num.0] = num.1;
+        }
+
+        if *day_week == 7 {
+            *day_week = 1;
+            buf.print();
+        } else {
+            *day_week += 1;
+        };
+
+        *day += 1;
+    }
+
+    buf.print();
 }
 
 fn month_to_str(month: u32) -> &'static str {
@@ -206,6 +234,24 @@ fn month_to_str(month: u32) -> &'static str {
     }
 }
 
+fn get_month_days(month: u32) -> u8 {
+    match month {
+        1 => JANUARY_DAYS,
+        2 => FEBRUARY_DAYS,
+        3 => MARCH_DAYS,
+        4 => APRIL_DAYS,
+        5 => MAY_DAYS,
+        6 => JUNE_DAYS,
+        7 => JULY_DAYS,
+        8 => AUGUST_DAYS,
+        9 => SEPTEMBER_DAYS,
+        10 => OCTOBER_DAYS,
+        11 => NOVEMBER_DAYS,
+        12 => DECEMBER_DAYS,
+        _ => JANUARY_DAYS,
+    }
+}
+
 fn day_week_to_str(day_week: u32) -> &'static str {
     match day_week {
         1 => "Monday",
@@ -216,5 +262,37 @@ fn day_week_to_str(day_week: u32) -> &'static str {
         6 => "Saturday",
         7 => "Sunday",
         _ => "",
+    }
+}
+
+fn get_index_by_day_week(day_week: u32) -> usize {
+    match day_week {
+        1 => 0,
+        2 => 3,
+        3 => 6,
+        4 => 9,
+        5 => 12,
+        6 => 15,
+        7 => 18,
+        _ => 0,
+    }
+}
+
+struct Buffer {
+    buf: Vec<char>,
+}
+
+impl Buffer {
+    pub fn new() -> Self {
+        Self {
+            buf: vec![' '; 100],
+        }
+    }
+
+    pub fn print(&mut self) {
+        let buf = self.buf.iter().collect::<String>();
+        println!("\t{}", buf);
+
+        self.buf = vec![' '; 100];
     }
 }
