@@ -1,4 +1,5 @@
 use std::io::Write;
+use std::panic::PanicHookInfo;
 use std::time;
 
 const YEAR_DAYS: u32 = 365;
@@ -177,7 +178,7 @@ fn main() {
     let days = duration.as_secs() / 60 / 60 / 24;
 
     let mut current_date = get_current_date(days.clone());
-
+    let curr_day = current_date.day;
     current_date.day = 1;
     current_date.day_week = 2;
 
@@ -193,19 +194,35 @@ fn main() {
     println!("\tMo Tu We Th Fr Sa Su");
 
     let mut buf = Buffer::new();
+    buf.cut_buf(get_index_by_day_week(current_date.day_week));
 
     for _ in 1..=get_month_days(current_date.month) {
         let day_week = &mut current_date.day_week;
         let day = &mut current_date.day;
 
         let day_str = day.to_string();
+        let mut i = 0;
+
+        let mut x = String::new();
         for num in day_str.chars().enumerate() {
-            buf.buf[get_index_by_day_week(*day_week) + num.0] = num.1;
+            x.push(num.1);
+            i += 1;
+        }
+        if *day == curr_day {
+            buf.put_str(format!("\x1b[107;30m{x}\x1b[0m"));
+        } else {
+            buf.put_str(x);
+        }
+
+        buf.put_char(' ');
+        if i <= 1 {
+            buf.put_char(' ');
         }
 
         if *day_week == 7 {
             *day_week = 1;
             buf.print();
+            buf.cut_buf(get_index_by_day_week(*day_week));
         } else {
             *day_week += 1;
         };
@@ -289,10 +306,26 @@ impl Buffer {
         }
     }
 
+    pub fn cut_buf(&mut self, end_idx: usize) {
+        unsafe {
+            self.buf.set_len(end_idx);
+        }
+    }
+
+    pub fn put_char(&mut self, x: char) {
+        self.buf.push(x);
+    }
+
     pub fn print(&mut self) {
         let buf = self.buf.iter().collect::<String>();
         println!("\t{}", buf);
 
         self.buf = vec![' '; 100];
+    }
+
+    pub fn put_str(&mut self, s: String) {
+        for x in s.chars() {
+            self.put_char(x);
+        }
     }
 }
