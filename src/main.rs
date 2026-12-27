@@ -21,7 +21,7 @@ const DECEMBER_DAYS: u8 = 31;
 
 const MONTHS: [u8; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 struct Date {
     pub month: u32,
     pub day: u32,
@@ -31,18 +31,18 @@ struct Date {
 }
 
 impl Date {
-    const fn create_linux_epoch_date(year: u32, month: u32, day: u32) -> Self {
+    const fn create_linux_epoch_date() -> Self {
         Self {
-            year,
-            month,
-            day,
+            year: 1970,
+            month: 1,
+            day: 1,
             // thursday
             day_week: 4,
         }
     }
 }
 
-const LINUX_EPOCH_DATE: Date = Date::create_linux_epoch_date(1970, 1, 1);
+const LINUX_EPOCH_DATE: Date = Date::create_linux_epoch_date();
 
 #[inline(always)]
 fn is_leap_year(year: u32) -> bool {
@@ -101,7 +101,7 @@ fn get_date(year: u32, mut remaining_days: u64, mut day_week: u32) -> Date {
     };
 }
 
-fn get_current_date(mut days: u64) -> Date {
+fn get_date_by_days_gap(mut days: u64) -> Date {
     let mut year = LINUX_EPOCH_DATE.year;
     let mut day_week = LINUX_EPOCH_DATE.day_week;
 
@@ -148,59 +148,39 @@ fn get_current_date(mut days: u64) -> Date {
     }
 }
 
-fn main() {
-    //  month year
-    let mut args = std::env::args();
-    let _ = args.next().expect("have not first default argument");
-
-    // TODO - current year
-    let mut month_arg: u32 = 0;
-    let mut year_arg: u32 = 0;
-
-    for i in 0..args.len() {
-        if let Some(arg) = args.next() {
-            if i >= 2 {
-                break;
-            }
-            if i == 0 {
-                month_arg = arg.parse::<u32>().expect("Provide a month number");
-            }
-            if i == 1 {
-                year_arg = arg.parse::<u32>().expect("Provide a year number");
-            }
-        } else {
-            break;
-        }
-    }
-
+fn get_current_date() -> Date {
     let curr_time = time::SystemTime::now();
     let duration = curr_time.duration_since(time::UNIX_EPOCH).unwrap();
     let days = duration.as_secs() / 60 / 60 / 24;
 
-    let mut current_date = get_current_date(days.clone());
-    let curr_day = current_date.day;
-    current_date.day = 1;
-    current_date.day_week = 2;
+    get_date_by_days_gap(days)
+}
 
-    //println!("{:?}", current_date);
-    //println!("{}", day_week_to_str(current_date.day_week));
+fn main() {
+    let cli = Cli::new();
 
-    println!(
-        "\t   {} {}",
-        month_to_str(current_date.month),
-        current_date.year
-    );
+    #[allow(non_snake_case)]
+    let CURRENT_DATE = get_current_date();
+
+    let mut date = get_current_date();
+    goto_month_begin(&mut date.day, &mut date.day_week);
+
+    match cli.is_args_provided() {
+        true => {
+            date = get_date_from_args(cli.year, cli.month);
+        }
+        false => {}
+    }
+
+    println!("\t   {} {}", month_to_str(date.month), date.year);
 
     println!("\tMo Tu We Th Fr Sa Su");
 
     let mut buf = Buffer::new();
-    buf.cut_buf(get_index_by_day_week(current_date.day_week));
+    buf.cut_buf(get_index_by_day_week(date.day_week));
 
-    for _ in 1..=get_month_days(current_date.month) {
-        let day_week = &mut current_date.day_week;
-        let day = &mut current_date.day;
-
-        let day_str = day.to_string();
+    for _ in 1..=get_month_days(date.month) {
+        let day_str = date.day.to_string();
         let mut i = 0;
 
         let mut x = String::new();
@@ -208,7 +188,7 @@ fn main() {
             x.push(num.1);
             i += 1;
         }
-        if *day == curr_day {
+        if CURRENT_DATE == date {
             buf.put_str(format!("\x1b[107;30m{x}\x1b[0m"));
         } else {
             buf.put_str(x);
@@ -219,18 +199,48 @@ fn main() {
             buf.put_char(' ');
         }
 
-        if *day_week == 7 {
-            *day_week = 1;
+        if date.day_week == 7 {
+            date.day_week = 1;
             buf.print();
-            buf.cut_buf(get_index_by_day_week(*day_week));
+            buf.cut_buf(get_index_by_day_week(date.day_week));
         } else {
-            *day_week += 1;
+            date.day_week += 1;
         };
 
-        *day += 1;
+        date.day += 1;
     }
 
     buf.print();
+}
+
+fn get_date_from_args(year: u32, month: u32) -> Date {
+    let mut days: u64 = 0;
+
+    for i in LINUX_EPOCH_DATE.year..year {
+        days += if is_leap_year(i) {
+            LEAP_YEAR_DAYS as u64
+        } else {
+            YEAR_DAYS as u64
+        };
+    }
+
+    for m in 1..month {
+        days += get_month_days(m) as u64;
+    }
+
+    get_date_by_days_gap(days)
+}
+
+fn goto_month_begin(curr_day: &mut u32, curr_day_week: &mut u32) {
+    while *curr_day > 1 {
+        if *curr_day_week == 1 {
+            *curr_day_week = 7;
+        } else {
+            *curr_day_week -= 1;
+        }
+
+        *curr_day -= 1;
+    }
 }
 
 fn month_to_str(month: u32) -> &'static str {
@@ -327,5 +337,56 @@ impl Buffer {
         for x in s.chars() {
             self.put_char(x);
         }
+    }
+}
+
+struct Cli {
+    month: u32,
+    year: u32,
+}
+
+impl Cli {
+    pub fn new() -> Self {
+        //  month year
+        let mut args = std::env::args();
+        // just move pointer next
+        let _ = args.next().expect("have not first default argument");
+
+        let mut month_arg: u32 = u32::MAX;
+        let mut year_arg: u32 = u32::MAX;
+
+        for i in 0..args.len() {
+            if let Some(arg) = args.next() {
+                if i >= 2 {
+                    break;
+                }
+                if i == 0 {
+                    year_arg = arg.parse::<u32>().expect("Provide a year number");
+                }
+                if i == 1 {
+                    month_arg = arg.parse::<u32>().expect("Provide a month number");
+                    assert!(month_arg <= 12);
+                }
+            } else {
+                break;
+            }
+        }
+
+        Self {
+            month: month_arg,
+            year: year_arg,
+        }
+    }
+
+    pub fn is_args_provided(&self) -> bool {
+        self.is_month_provided() || self.is_year_provided()
+    }
+
+    pub fn is_month_provided(&self) -> bool {
+        !self.month.eq(&u32::MAX)
+    }
+
+    pub fn is_year_provided(&self) -> bool {
+        !self.year.eq(&u32::MAX)
     }
 }
