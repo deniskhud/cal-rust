@@ -1,5 +1,3 @@
-use std::io::Write;
-use std::panic::PanicHookInfo;
 use std::time;
 
 const YEAR_DAYS: u32 = 365;
@@ -7,6 +5,7 @@ const LEAP_YEAR_DAYS: u32 = 366;
 
 const JANUARY_DAYS: u8 = 31;
 const FEBRUARY_DAYS: u8 = 28;
+#[allow(dead_code)]
 const FEBRUARY_LEAP_DAYS: u8 = 29;
 const MARCH_DAYS: u8 = 31;
 const APRIL_DAYS: u8 = 30;
@@ -64,7 +63,7 @@ fn get_date(year: u32, mut remaining_days: u64, mut day_week: u32) -> Date {
                 remaining_days = days;
 
                 let remain = substract % 7;
-                for i in 0..remain {
+                for _ in 0..remain {
                     if day_week == 7 {
                         day_week = 1;
                     } else {
@@ -74,7 +73,7 @@ fn get_date(year: u32, mut remaining_days: u64, mut day_week: u32) -> Date {
             }
             None => {
                 let remain = remaining_days % 7;
-                for i in 0..remain {
+                for _ in 0..remain {
                     if day_week == 7 {
                         day_week = 1;
                     } else {
@@ -168,13 +167,15 @@ fn main() {
     match cli.is_args_provided() {
         true => {
             date = get_date_from_args(cli.year, cli.month);
+            if !cli.is_month_provided() {
+                print_whole_year(date, CURRENT_DATE);
+                std::process::exit(0);
+            }
         }
         false => {}
     }
 
-    println!("\t   {} {}", month_to_str(date.month), date.year);
-
-    println!("\tMo Tu We Th Fr Sa Su");
+    print_month_headers(&date);
 
     let mut buf = Buffer::new();
     buf.cut_buf(get_index_by_day_week(date.day_week));
@@ -213,6 +214,59 @@ fn main() {
     buf.print();
 }
 
+#[allow(non_snake_case)]
+fn print_whole_year(mut date: Date, CURRENT_DATE: Date) {
+    let mut buf = Buffer::new();
+    for _ in 1..=12 {
+        print_month_headers(&date);
+
+        date.month += 1;
+
+        buf.cut_buf(get_index_by_day_week(date.day_week));
+
+        for _ in 1..=get_month_days(date.month) {
+            let day_str = date.day.to_string();
+            let mut i = 0;
+
+            let mut x = String::new();
+            for num in day_str.chars().enumerate() {
+                x.push(num.1);
+                i += 1;
+            }
+            if CURRENT_DATE == date {
+                buf.put_str(format!("\x1b[107;30m{x}\x1b[0m"));
+            } else {
+                buf.put_str(x);
+            }
+
+            buf.put_char(' ');
+            if i <= 1 {
+                buf.put_char(' ');
+            }
+
+            if date.day_week == 7 {
+                date.day_week = 1;
+                buf.print();
+                buf.cut_buf(get_index_by_day_week(date.day_week));
+            } else {
+                date.day_week += 1;
+            };
+
+            date.day += 1;
+        }
+        date.day = 1;
+
+        buf.print();
+        println!();
+    }
+}
+
+fn print_month_headers(date: &Date) {
+    println!("\t   {} {}", month_to_str(date.month), date.year);
+
+    println!("\tMo Tu We Th Fr Sa Su");
+}
+
 fn get_date_from_args(year: u32, month: u32) -> Date {
     let mut days: u64 = 0;
 
@@ -222,6 +276,11 @@ fn get_date_from_args(year: u32, month: u32) -> Date {
         } else {
             YEAR_DAYS as u64
         };
+    }
+
+    // if user does not provided a month arg
+    if month.eq(&u32::MAX) {
+        return get_date_by_days_gap(days);
     }
 
     for m in 1..month {
@@ -279,6 +338,7 @@ fn get_month_days(month: u32) -> u8 {
     }
 }
 
+#[allow(dead_code)]
 fn day_week_to_str(day_week: u32) -> &'static str {
     match day_week {
         1 => "Monday",
@@ -347,7 +407,7 @@ struct Cli {
 
 impl Cli {
     pub fn new() -> Self {
-        //  month year
+        // month year
         let mut args = std::env::args();
         // just move pointer next
         let _ = args.next().expect("have not first default argument");
