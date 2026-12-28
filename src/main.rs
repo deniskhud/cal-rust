@@ -185,7 +185,8 @@ fn main() {
 
 #[allow(non_snake_case)]
 fn print_cal(buf: &mut Buffer, date: &mut Date, CURRENT_DATE: &Date) {
-    for _ in 1..=get_month_days(date.month) {
+    let is_leap = is_leap_year(date.year);
+    for _ in 1..=get_month_days(date.month, is_leap) {
         let day_str = date.day.to_string();
         let mut i = 0;
 
@@ -225,12 +226,12 @@ fn print_whole_year(mut date: Date, CURRENT_DATE: Date) {
     for _ in 1..=12 {
         print_month_headers(&date);
 
-        date.month += 1;
-
         buf.cut_buf(get_index_by_day_week(date.day_week));
 
         print_cal(&mut buf, &mut date, &CURRENT_DATE);
+
         date.day = 1;
+        date.month += 1;
         println!();
     }
 }
@@ -256,9 +257,9 @@ fn get_date_from_args(year: u32, month: u32) -> Date {
     if month.eq(&u32::MAX) {
         return get_date_by_days_gap(days);
     }
-
+    let is_leap = is_leap_year(year);
     for m in 1..month {
-        days += get_month_days(m) as u64;
+        days += get_month_days(m, is_leap) as u64;
     }
 
     get_date_by_days_gap(days)
@@ -294,10 +295,16 @@ fn month_to_str(month: u32) -> &'static str {
     }
 }
 
-fn get_month_days(month: u32) -> u8 {
+fn get_month_days(month: u32, leap_year: bool) -> u8 {
     match month {
         1 => JANUARY_DAYS,
-        2 => FEBRUARY_DAYS,
+        2 => {
+            if leap_year {
+                FEBRUARY_LEAP_DAYS
+            } else {
+                FEBRUARY_DAYS
+            }
+        }
         3 => MARCH_DAYS,
         4 => APRIL_DAYS,
         5 => MAY_DAYS,
