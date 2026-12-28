@@ -183,6 +183,7 @@ fn main() {
     print_cal(&mut buf, &mut date, &CURRENT_DATE);
 }
 
+#[allow(non_snake_case)]
 fn print_cal(buf: &mut Buffer, date: &mut Date, CURRENT_DATE: &Date) {
     for _ in 1..=get_month_days(date.month) {
         let day_str = date.day.to_string();
