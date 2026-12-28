@@ -180,6 +180,10 @@ fn main() {
     let mut buf = Buffer::new();
     buf.cut_buf(get_index_by_day_week(date.day_week));
 
+    print_cal(&mut buf, &mut date, &CURRENT_DATE);
+}
+
+fn print_cal(buf: &mut Buffer, date: &mut Date, CURRENT_DATE: &Date) {
     for _ in 1..=get_month_days(date.month) {
         let day_str = date.day.to_string();
         let mut i = 0;
@@ -224,39 +228,8 @@ fn print_whole_year(mut date: Date, CURRENT_DATE: Date) {
 
         buf.cut_buf(get_index_by_day_week(date.day_week));
 
-        for _ in 1..=get_month_days(date.month) {
-            let day_str = date.day.to_string();
-            let mut i = 0;
-
-            let mut x = String::new();
-            for num in day_str.chars().enumerate() {
-                x.push(num.1);
-                i += 1;
-            }
-            if CURRENT_DATE == date {
-                buf.put_str(format!("\x1b[107;30m{x}\x1b[0m"));
-            } else {
-                buf.put_str(x);
-            }
-
-            buf.put_char(' ');
-            if i <= 1 {
-                buf.put_char(' ');
-            }
-
-            if date.day_week == 7 {
-                date.day_week = 1;
-                buf.print();
-                buf.cut_buf(get_index_by_day_week(date.day_week));
-            } else {
-                date.day_week += 1;
-            };
-
-            date.day += 1;
-        }
+        print_cal(&mut buf, &mut date, &CURRENT_DATE);
         date.day = 1;
-
-        buf.print();
         println!();
     }
 }
