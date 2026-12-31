@@ -45,7 +45,7 @@ const LINUX_EPOCH_DATE: Date = Date::create_linux_epoch_date();
 
 #[inline(always)]
 fn is_leap_year(year: u32) -> bool {
-    if year % 4 == 0 { true } else { false }
+    (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 }
 
 fn get_date(year: u32, mut remaining_days: u64, mut day_week: u32) -> Date {
@@ -178,7 +178,7 @@ fn main() {
     print_month_headers(&date);
 
     let mut buf = Buffer::new();
-    buf.cut_buf(get_index_by_day_week(date.day_week));
+    buf.cut_buf(date.month, get_index_by_day_week(date.day_week));
 
     print_cal(&mut buf, &mut date, &CURRENT_DATE);
 }
@@ -186,6 +186,7 @@ fn main() {
 #[allow(non_snake_case)]
 fn print_cal(buf: &mut Buffer, date: &mut Date, CURRENT_DATE: &Date) {
     let is_leap = is_leap_year(date.year);
+
     for _ in 1..=get_month_days(date.month, is_leap) {
         let day_str = date.day.to_string();
         let mut i = 0;
@@ -195,21 +196,22 @@ fn print_cal(buf: &mut Buffer, date: &mut Date, CURRENT_DATE: &Date) {
             x.push(num.1);
             i += 1;
         }
+
         if CURRENT_DATE == date {
-            buf.put_str(format!("\x1b[107;30m{x}\x1b[0m"));
+            buf.put_str(date.month, format!("\x1b[107;30m{x}\x1b[0m"));
         } else {
-            buf.put_str(x);
+            buf.put_str(date.month, x);
         }
 
-        buf.put_char(' ');
+        buf.put_char(date.month, ' ');
         if i <= 1 {
-            buf.put_char(' ');
+            buf.put_char(date.month, ' ');
         }
 
         if date.day_week == 7 {
             date.day_week = 1;
             buf.print();
-            buf.cut_buf(get_index_by_day_week(date.day_week));
+            buf.cut_buf(date.month, get_index_by_day_week(date.day_week));
         } else {
             date.day_week += 1;
         };
@@ -226,7 +228,7 @@ fn print_whole_year(mut date: Date, CURRENT_DATE: Date) {
     for _ in 1..=12 {
         print_month_headers(&date);
 
-        buf.cut_buf(get_index_by_day_week(date.day_week));
+        buf.cut_buf(date.month, get_index_by_day_week(date.day_week));
 
         print_cal(&mut buf, &mut date, &CURRENT_DATE);
 
@@ -347,36 +349,40 @@ fn get_index_by_day_week(day_week: u32) -> usize {
 }
 
 struct Buffer {
-    buf: Vec<char>,
+    buf: Vec<Vec<char>>,
 }
 
 impl Buffer {
     pub fn new() -> Self {
         Self {
-            buf: vec![' '; 100],
+            buf: vec![vec![' '; 100]; 12],
         }
     }
 
-    pub fn cut_buf(&mut self, end_idx: usize) {
+    pub fn cut_buf(&mut self, month: u32, end_idx: usize) {
         unsafe {
-            self.buf.set_len(end_idx);
+            self.buf[month as usize - 1].set_len(end_idx);
         }
     }
 
-    pub fn put_char(&mut self, x: char) {
-        self.buf.push(x);
+    pub fn put_char(&mut self, month: u32, x: char) {
+        self.buf[month as usize - 1].push(x);
     }
 
     pub fn print(&mut self) {
-        let buf = self.buf.iter().collect::<String>();
-        println!("\t{}", buf);
-
-        self.buf = vec![' '; 100];
+        for i in 0..12 {
+            let buf = self.buf[i].iter().collect::<String>();
+            if buf.trim().is_empty() {
+                continue;
+            }
+            println!("\t{}", buf);
+            self.buf[i] = vec![' '; 100];
+        }
     }
 
-    pub fn put_str(&mut self, s: String) {
+    pub fn put_str(&mut self, month: u32, s: String) {
         for x in s.chars() {
-            self.put_char(x);
+            self.put_char(month, x);
         }
     }
 }
