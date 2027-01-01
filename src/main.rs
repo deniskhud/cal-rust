@@ -178,40 +178,33 @@ fn main() {
     print_month_headers(&date);
 
     let mut buf = Buffer::new();
-    buf.cut_buf(date.month, get_index_by_day_week(date.day_week));
-
-    print_cal(&mut buf, &mut date, &CURRENT_DATE);
+    insert_month(&mut buf, &mut date, &CURRENT_DATE);
+    buf.print_month(date.month);
 }
 
+/// insert into buff one whole month
 #[allow(non_snake_case)]
-fn print_cal(buf: &mut Buffer, date: &mut Date, CURRENT_DATE: &Date) {
+fn insert_month(buf: &mut Buffer, date: &mut Date, CURRENT_DATE: &Date) {
     let is_leap = is_leap_year(date.year);
 
+    let month_idx = date.month as usize - 1;
+
+    let mut week_idx = 0;
+    let mut week = "   ".repeat(date.day_week as usize - 1);
+
     for _ in 1..=get_month_days(date.month, is_leap) {
-        let day_str = date.day.to_string();
-        let mut i = 0;
-
-        let mut x = String::new();
-        for num in day_str.chars().enumerate() {
-            x.push(num.1);
-            i += 1;
-        }
-
+        let mut cell = format!("{:<2}", date.day);
         if CURRENT_DATE == date {
-            buf.put_str(date.month, format!("\x1b[107;30m{x}\x1b[0m"));
-        } else {
-            buf.put_str(date.month, x);
+            cell = format!("\x1b[107;30m{cell}\x1b[0m");
         }
-
-        buf.put_char(date.month, ' ');
-        if i <= 1 {
-            buf.put_char(date.month, ' ');
-        }
+        week += &cell;
+        week += " ";
 
         if date.day_week == 7 {
             date.day_week = 1;
-            buf.print();
-            buf.cut_buf(date.month, get_index_by_day_week(date.day_week));
+            buf.buf[month_idx][week_idx] = week.clone();
+            week_idx += 1;
+            week.clear();
         } else {
             date.day_week += 1;
         };
@@ -219,23 +212,23 @@ fn print_cal(buf: &mut Buffer, date: &mut Date, CURRENT_DATE: &Date) {
         date.day += 1;
     }
 
-    buf.print();
+    if !week.is_empty() {
+        week += &"   ".repeat(8 - date.day_week as usize);
+        buf.buf[month_idx][week_idx] = week;
+    }
 }
 
 #[allow(non_snake_case)]
 fn print_whole_year(mut date: Date, CURRENT_DATE: Date) {
     let mut buf = Buffer::new();
     for _ in 1..=12 {
-        print_month_headers(&date);
-
-        buf.cut_buf(date.month, get_index_by_day_week(date.day_week));
-
-        print_cal(&mut buf, &mut date, &CURRENT_DATE);
+        insert_month(&mut buf, &mut date, &CURRENT_DATE);
 
         date.day = 1;
         date.month += 1;
-        println!();
     }
+
+    buf.print_year(date.year);
 }
 
 fn print_month_headers(date: &Date) {
@@ -335,54 +328,41 @@ fn day_week_to_str(day_week: u32) -> &'static str {
     }
 }
 
-fn get_index_by_day_week(day_week: u32) -> usize {
-    match day_week {
-        1 => 0,
-        2 => 3,
-        3 => 6,
-        4 => 9,
-        5 => 12,
-        6 => 15,
-        7 => 18,
-        _ => 0,
-    }
-}
-
 struct Buffer {
-    buf: Vec<Vec<char>>,
+    buf: Vec<Vec<String>>,
 }
 
 impl Buffer {
     pub fn new() -> Self {
         Self {
-            buf: vec![vec![' '; 100]; 12],
+            buf: vec![vec![" ".repeat(21); 6]; 12],
         }
     }
 
-    pub fn cut_buf(&mut self, month: u32, end_idx: usize) {
-        unsafe {
-            self.buf[month as usize - 1].set_len(end_idx);
-        }
-    }
-
-    pub fn put_char(&mut self, month: u32, x: char) {
-        self.buf[month as usize - 1].push(x);
-    }
-
-    pub fn print(&mut self) {
-        for i in 0..12 {
-            let buf = self.buf[i].iter().collect::<String>();
-            if buf.trim().is_empty() {
-                continue;
+    pub fn print_month(&self, month: u32) {
+        for week in &self.buf[month as usize - 1] {
+            if !week.trim().is_empty() {
+                println!("\t{week}");
             }
-            println!("\t{}", buf);
-            self.buf[i] = vec![' '; 100];
         }
     }
 
-    pub fn put_str(&mut self, month: u32, s: String) {
-        for x in s.chars() {
-            self.put_char(month, x);
+    pub fn print_year(&self, year: u32) {
+        println!("{year:^65}");
+
+        for first in (0..12).step_by(3) {
+            for m in first..first + 3 {
+                print!("{:^21} ", month_to_str(m as u32 + 1));
+            }
+            println!();
+            println!("{}", "Mo Tu We Th Fr Sa Su  ".repeat(3));
+
+            for week in 0..6 {
+                for m in first..first + 3 {
+                    print!("{} ", self.buf[m][week]);
+                }
+                println!();
+            }
         }
     }
 }
